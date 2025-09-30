@@ -1,0 +1,31 @@
+name: CI
+
+on: [push]
+
+jobs:
+
+  semantic-commit-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Get last commit message
+        id: get_commit
+        run: echo "message=$(git log -1 --pretty=%B)" >> $GITHUB_OUTPUT
+
+      - name: Check for semantic commit message
+        run: |
+          message="${{ steps.get_commit.outputs.message }}"
+          first_word=$(echo "$message" | cut -d':' -f1)
+          valid_types="feat fix docs style refactor test chore build ci"
+          
+          if [[ $valid_types =~ (^|[[:space:]])$first_word($|[[:space:]]) ]] && [[ $message == *":"* ]]; then
+            echo "✅ Semantic commit detected: $message"
+            exit 0
+          else
+            echo "❌ Invalid commit message format: '$message'"
+            echo "Commit message must start with one of: feat, fix, docs, style, refactor, test, chore, build, ci"
+            exit 1
+          fi

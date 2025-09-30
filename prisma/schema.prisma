@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+model User {
+  id                   String         @id @db.Uuid
+  email                String         @unique
+  name                 String?
+  createdAt            DateTime       @default(now())
+  role                 Role           @default(USER)
+  disabled             Boolean        @default(false)
+  followings           Following[]
+  folders              Folder[]       @relation("UserFolders")
+  stripeCustomerId     String?        @unique
+  activeSubscriptionId String?        @unique
+  subscriptions        Subscription[]
+  adminBoards          AdminBoard[]   @relation("UserAdminBoards")
+  trialPeriods         UserTrialPeriod[]
+}
+
+model Profile {
+  id              String     @id @default(uuid()) @db.Uuid
+  platform        Platform
+  username        String
+  followings      Following[]
+
+  @@unique([platform, username])
+}
+
+enum Platform {
+  instagram
+  tiktok
+}
+
+model Content {
+  id           String      @id @default(uuid()) @db.Uuid
+  url          String      @unique
+  type         Type
+  thumbnail    String
+  platform     Platform
+  caption      String?
+  createdAt    String?
+  likes        Int @default(0)
+  comments     Int @default(0)
+}
+
+model Following {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  profileId  String   @db.Uuid
+  followedAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id])
+  profile Profile @relation(fields: [profileId], references: [id])
+
+  @@unique([userId, profileId])
+}
+
+model Folder {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  name      String
+  createdAt DateTime   @default(now())
+
+  user   User   @relation("UserFolders", fields: [userId], references: [id])
+  boards Board[]
+}
+
+model Board {
+  id        String     @id @default(uuid()) @db.Uuid
+  folderId  String     @db.Uuid
+  name      String
+  visibility Visibility @default(PRIVATE)
+  createdAt DateTime   @default(now())
+
+  folder     Folder     @relation(fields: [folderId], references: [id])
+  boardItems BoardItem[]
+}
+
+
+model AdminBoard {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime    @default(now())
+  userId      String      @db.Uuid
+  visibility Visibility @default(PUBLIC)
+  user        User        @relation("UserAdminBoards", fields: [userId], references: [id])
+  boardItems  BoardItem[]
+}
+
+model BoardItem {
+  id             String      @id @default(uuid()) @db.Uuid
+  boardId        String?     @db.Uuid
+  adminBoardId   String?     @db.Uuid
+  contentId      String      @db.Uuid 
+  addedAt        DateTime    @default(now())
+  board          Board?       @relation(fields: [boardId], references: [id])
+  adminBoard     AdminBoard?  @relation(fields: [adminBoardId], references: [id])
+  @@unique([boardId, contentId])
+  @@unique([adminBoardId, contentId])
+}
+
+model Subscription {
+  id                String             @id @default(uuid()) @db.Uuid
+  stripeId          String             @unique
+  userId            String             @db.Uuid
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status            SubscriptionStatus
+  currentPeriodEnd  DateTime?
+  priceId           String?
+  plan              PlanType
+  cancelAtPeriodEnd Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  limits            UserSubscriptionLimits?
+}
+
+model UserSubscriptionLimits {
+  id                String       @id @default(uuid())
+  subscriptionId    String       @unique @db.Uuid
+  subscription      Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  profileSearches   Int          @default(0)  
+  maxProfileSearches Int         @default(75) 
+  transcripts       Int          @default(0) 
+  maxTranscripts    Int          @default(150) 
+  follows           Int          @default(0)  
+  maxFollows        Int          @default(20) 
+  viewDateDays      Int          @default(30) 
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+enum PlanType {
+  GROWTH
+  INSPIRATION
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+  TRIALING
+  PAST_DUE
+  UNPAID
+  INCOMPLETE
+}
+
+model UserTrialPeriod {
+  id          String    @id @default(uuid())
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan        PlanType
+  startDate   DateTime  @default(now())
+  endDate     DateTime
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([userId, plan])
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Type {
+  IMAGE
+  VIDEO
+}
+
+model ContactUs {
+  id        String   @id @default(uuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  isReplied Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
